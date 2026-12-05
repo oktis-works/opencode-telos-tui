@@ -11,18 +11,6 @@ This project uses a **manual release workflow** with CI validation. The publish 
 3. **Create release manually** (tag + GitHub Release)
 4. **Publish workflow triggers** → validates CI passed → publishes to npm + uploads .tgz to release
 
-### ⚠️ CRITICAL: Version Sync Required Before Release
-
-**ALWAYS run `bun run version:sync` after editing package.json version.**
-This script syncs the version to:
-- `src/version.ts` (PLUGIN_VERSION)
-- `marketplace.json`
-
-**Failure to run this causes:**
-- Version mismatch between package.json, src/version.ts, and marketplace.json
-- Build failures or incorrect version in published package
-- CI/test failures due to version drift
-
 ### Required Steps for Release
 
 ```bash
@@ -31,10 +19,9 @@ git checkout main
 git pull
 
 # 2. Bump version in package.json (follows semver)
-# Edit package.json version field, then:
-bun run version:sync  # ⚠️ MANDATORY - syncs version to src/version.ts and marketplace.json
+# Edit package.json version field, then commit:
 
-# 3. Commit version bump (verify sync worked!)
+# 3. Commit version bump
 git add -A
 git commit -m "chore: bump version to X.Y.Z"
 git push origin main
@@ -51,21 +38,14 @@ gh release create vX.Y.Z --generate-notes
 # Or create via GitHub UI: Releases → Create new release → select tag → Generate notes → Publish
 ```
 
-### Verify Version Sync After Running
-```bash
-# Quick verification - all three should match
-cat package.json | grep '"version"'
-cat src/version.ts | grep PLUGIN_VERSION
-cat marketplace.json | grep '"version"'
-```
-
 ### Publish Workflow Behavior
 
 The `.github/workflows/publish.yml` workflow:
-- **Triggers on**: `release: published` (manual release creation)
-- **Validates**: CI workflow (`ci.yml`) passed for the exact commit tagged
-- **If CI passed**: Runs typecheck, test, build → publishes to npm with provenance → uploads `.tgz` to release assets
-- **If CI failed**: Blocks publish with clear error message
+- **Triggers on**: `push` to `main`
+- **Validates**: CI workflow (`ci.yml`) passed for the exact commit
+- **Checks**: Version in package.json vs latest on npm registry
+- **If version changed**: Runs typecheck, test, build → publishes to npm → creates git tag → creates GitHub Release with `.tgz` asset
+- **If version not changed**: Skips all steps silently
 
 ### Important Rules
 
